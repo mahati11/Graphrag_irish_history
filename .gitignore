@@ -3,3 +3,5 @@
 !.env.example
 __pycache__/
 .ipynb_checkpoints/
+.vercel
+.env*

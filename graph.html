@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Irish History 1912-1923 — Knowledge Graph</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
 
@@ -349,6 +351,32 @@
 
   .tt-connections span { color: var(--accent); }
 
+  #q-input { width:100%; background:var(--bg); border:1px solid var(--border); border-radius:6px;
+           padding:7px 10px; font:12px 'IBM Plex Sans',sans-serif; color:var(--text);
+           resize:vertical; outline:none; }
+#q-input:focus { border-color:var(--accent); }
+#q-ask { width:100%; margin-top:8px; border-color:var(--accent); color:var(--accent); }
+#q-ask:disabled { opacity:.5; cursor:wait; }
+.q-examples { margin-top:8px; display:flex; flex-direction:column; gap:4px; }
+.q-chip { font-size:11px; color:var(--text-muted); padding:4px 6px; border-radius:5px; cursor:pointer; }
+.q-chip:hover { background:rgba(255,255,255,.05); color:var(--text); }
+
+#answer-panel { position:absolute; left:12px; bottom:12px; width:min(560px, calc(100% - 370px));
+  min-width:300px; max-height:50%; display:none; flex-direction:column; z-index:6;
+  background:var(--surface); border:1px solid var(--border); border-radius:8px;
+  box-shadow:0 8px 24px rgba(0,0,0,.5); }
+#answer-panel.visible { display:flex; }
+.a-head { display:flex; gap:8px; padding:10px 14px; border-bottom:1px solid var(--border); }
+.a-q { flex:1; font-weight:600; font-size:13px; }
+.a-head button { flex:none; border:none; font-size:16px; padding:0 4px; }
+.a-body { padding:12px 14px; overflow-y:auto; font-size:13px; line-height:1.6; }
+.a-body p { margin-bottom:8px; } .a-body ul, .a-body ol { margin:0 0 8px 18px; }
+.a-body table { border-collapse:collapse; font-size:12px; margin-bottom:8px; }
+.a-body th, .a-body td { border:1px solid var(--border); padding:4px 8px; }
+.a-loading, .a-error { color:var(--text-muted); } .a-error { color:#f87171; }
+.a-foot { display:flex; align-items:center; gap:10px; padding:8px 14px; border-top:1px solid var(--border); }
+.a-foot button { flex:none; } #a-meta { font:10px 'IBM Plex Mono',monospace; color:var(--text-muted); }
+
   /* ── Collapsible sections ──────────────────────────────────── */
 .sidebar-label.toggle { cursor: pointer; display: flex; justify-content: space-between;
                         user-select: none; margin-bottom: 0; }
@@ -401,6 +429,16 @@
 
     <div class="search-wrap">
       <input type="search" id="search" placeholder="Search nodes…">
+    </div>
+    <div class="sidebar-section">
+    <div class="sidebar-label">Ask the graph</div>
+    <textarea id="q-input" rows="3" maxlength="500"
+                placeholder="e.g. What was Michael Collins' role in the Treaty?"></textarea>
+    <button id="q-ask">Ask</button>
+    <div class="q-examples">
+        <span class="q-chip">Why did the Civil War start?</span>
+        <span class="q-chip">Who opposed the Treaty?</span>
+    </div>
     </div>
 
     <div class="sidebar-section">
@@ -462,7 +500,16 @@
       </defs>
       <g id="root"></g>
     </svg>
-    <div id="tooltip"></div><div id="details"></div>
+    <div id="tooltip"></div> 
+    <div id="answer-panel">
+  <div class="a-head"><div class="a-q" id="a-q"></div><button id="a-close" title="Close">×</button></div>
+  <div class="a-body" id="a-body"></div>
+  <div class="a-foot">
+    <button id="a-highlight">Highlight entities in graph</button>
+    <span id="a-meta"></span>
+  </div>
+    </div> 
+<div id="details"></div>
   </div>
 
 </div>
@@ -927,6 +974,58 @@ document.getElementById("btn-download-json").addEventListener("click", () => {
   a.download = "graph_data.json";
   a.click();
   URL.revokeObjectURL(a.href);
+});
+
+// ═══ ASK THE GRAPH ═══
+// Same-origin on Vercel; when opening graph.html from disk, use `python api/query.py` (port 3000)
+const API_URL = location.protocol === "file:" ? "http://localhost:3000/api/query" : "/api/query";
+
+const qInput = document.getElementById("q-input"), qAsk = document.getElementById("q-ask");
+const answerPanel = document.getElementById("answer-panel");
+const aBody = document.getElementById("a-body"), aMeta = document.getElementById("a-meta");
+let lastAnswer = "";
+
+function showPanel(question, html, meta = "") {
+  document.getElementById("a-q").textContent = question;
+  aBody.innerHTML = html; aMeta.textContent = meta;
+  answerPanel.classList.add("visible");
+}
+
+async function askGraph(question) {
+  question = question.trim();
+  if (!question) return;
+  showPanel(question, '<div class="a-loading">Searching community summaries…</div>');
+  qAsk.disabled = true;
+  const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 90000);
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question }), signal: ctrl.signal });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    lastAnswer = data.answer;
+    showPanel(question, DOMPurify.sanitize(marked.parse(data.answer)),
+      `${data.model} · ${data.cited.length} communities cited`);
+  } catch (err) {
+    showPanel(question, `<div class="a-error">${esc(err.name === "AbortError" ? "Timed out. Try again." : err.message)}</div>`);
+  } finally { clearTimeout(timer); qAsk.disabled = false; }
+}
+
+qAsk.addEventListener("click", () => askGraph(qInput.value));
+qInput.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) askGraph(qInput.value); });
+document.querySelectorAll(".q-chip").forEach(c =>
+  c.addEventListener("click", () => { qInput.value = c.textContent; askGraph(c.textContent); }));
+document.getElementById("a-close").addEventListener("click", () => answerPanel.classList.remove("visible"));
+
+// Highlight entities named in the answer
+document.getElementById("a-highlight").addEventListener("click", () => {
+  const text = lastAnswer.toLowerCase();
+  const ids = new Set(nodes.filter(n => n.type !== "YEAR" && n.label.length > 3
+                                     && text.includes(n.label.toLowerCase())).map(n => n.id));
+  if (!ids.size) return;
+  const both = l => ids.has(l.source.id) && ids.has(l.target.id);
+  node.classed("selected", n => ids.has(n.id)).classed("dimmed", n => !ids.has(n.id));
+  link.classed("highlighted", both).classed("dimmed", l => !both(l));
 });
 
 </script>
