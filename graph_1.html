@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Copyright & Governance — Knowledge Graph</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg:           #0a0e1a;
+    --surface:      #111827;
+    --border:       #1e2d45;
+    --text:         #e2e8f0;
+    --text-muted:   #64748b;
+    --accent:       #38bdf8;
+
+    --c-org:        #4ECDC4;
+    --c-person:     #FF6B6B;
+    --c-leg:        #60a5fa;
+    --c-case:       #FBBF24;
+    --c-concept:    #86efac;
+    --c-gov:        #c084fc;
+    --c-ai:         #fb923c;
+    --c-other:      #94a3b8;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ─────────────────────────────────────────────────── */
+  header {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+
+  header h1 {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .stats {
+    margin-left: auto;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    display: flex;
+    gap: 16px;
+  }
+
+  .stats span { color: var(--text); }
+
+  /* ── Layout ──────────────────────────────────────────────────── */
+  .layout {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ── Sidebar ─────────────────────────────────────────────────── */
+  .sidebar {
+    width: 220px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    overflow-y: auto;
+  }
+
+  .sidebar-section {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sidebar-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 10px;
+  }
+
+  /* ── Legend items ────────────────────────────────────────────── */
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 6px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background 0.15s;
+    user-select: none;
+  }
+
+  .legend-item:hover { background: rgba(255,255,255,0.04); }
+
+  .legend-item.disabled { opacity: 0.3; }
+
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .legend-name {
+    font-size: 12px;
+    color: var(--text);
+    flex: 1;
+  }
+
+  .legend-count {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+
+  /* ── Search ──────────────────────────────────────────────────── */
+  .search-wrap { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+
+  input[type="search"] {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 10px;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 12px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  input[type="search"]:focus { border-color: var(--accent); }
+  input[type="search"]::placeholder { color: var(--text-muted); }
+
+  /* ── Controls ────────────────────────────────────────────────── */
+  .controls { padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+
+  .control-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .control-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .btn-row { display: flex; gap: 6px; margin-top: 4px; }
+
+  button {
+    flex: 1;
+    padding: 6px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  button:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── Canvas ──────────────────────────────────────────────────── */
+  #graph-container {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  svg { width: 100%; height: 100%; }
+
+  /* ── Links ───────────────────────────────────────────────────── */
+  .link {
+    stroke: #1e3a5f;
+    stroke-opacity: 0.7;
+    stroke-width: 1.5px;
+    transition: stroke 0.2s, stroke-opacity 0.2s;
+  }
+
+  .link.highlighted { stroke: var(--accent); stroke-opacity: 1; stroke-width: 2px; }
+  .link.dimmed      { stroke-opacity: 0.08; }
+
+  /* ── Edge labels ─────────────────────────────────────────────── */
+  .edge-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 8px;
+    fill: #334155;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .edge-label.visible { opacity: 1; }
+
+  /* ── Nodes ───────────────────────────────────────────────────── */
+  .node circle {
+    stroke: rgba(255,255,255,0.15);
+    stroke-width: 1.5px;
+    cursor: pointer;
+    transition: stroke 0.15s, stroke-width 0.15s, filter 0.15s;
+  }
+
+  .node circle:hover {
+    stroke: white;
+    stroke-width: 2.5px;
+    filter: brightness(1.3);
+  }
+
+  .node.selected circle { stroke: white; stroke-width: 3px; filter: brightness(1.4); }
+  .node.dimmed circle   { opacity: 0.12; }
+  .node.dimmed text     { opacity: 0.05; }
+
+  .node text {
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 11px;
+    fill: var(--text);
+    pointer-events: none;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    transition: opacity 0.2s;
+  }
+
+  /* ── Tooltip ─────────────────────────────────────────────────── */
+  #tooltip {
+    position: absolute;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 13px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    max-width: 260px;
+    z-index: 10;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  }
+
+  #tooltip.visible { opacity: 1; }
+
+  .tt-name {
+    font-weight: 600;
+    font-size: 13px;
+    margin-bottom: 3px;
+    color: var(--text);
+  }
+
+  .tt-type {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 6px;
+  }
+
+  .tt-desc {
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.5;
+    margin-bottom: 6px;
+  }
+
+  .tt-connections {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+    border-top: 1px solid var(--border);
+    padding-top: 6px;
+    margin-top: 4px;
+  }
+
+  .tt-connections span { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Knowledge Graph — AI Copyright &amp; Governance</h1>
+  <div class="stats">
+    nodes <span id="stat-nodes">—</span> &nbsp;|&nbsp;
+    edges <span id="stat-edges">—</span> &nbsp;|&nbsp;
+    communities <span id="stat-communities">—</span>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- ── Sidebar ─────────────────────────────────────── -->
+  <aside class="sidebar">
+
+    <div class="search-wrap">
+      <input type="search" id="search" placeholder="Search nodes…">
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Entity Types</div>
+      <div id="legend"></div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Controls</div>
+      <div class="controls">
+        <div class="control-row">
+          <div class="control-label">Link distance</div>
+          <input type="range" id="link-distance" min="40" max="300" value="120">
+        </div>
+        <div class="control-row">
+          <div class="control-label">Charge strength</div>
+          <input type="range" id="charge" min="-800" max="-50" value="-300">
+        </div>
+        <div class="control-row">
+          <div class="control-label">Edge labels</div>
+          <input type="range" id="label-threshold" min="0" max="10" value="3"
+                 title="Show labels on edges connecting nodes with degree ≥ this value">
+        </div>
+        <div class="btn-row">
+          <button id="btn-reset">Reset zoom</button>
+          <button id="btn-all">Show all</button>
+        </div>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ── Graph canvas ────────────────────────────────── -->
+  <div id="graph-container">
+    <svg id="graph">
+      <defs>
+        <marker id="arrow" viewBox="0 -4 10 8" refX="18" refY="0"
+                markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M0,-4L10,0L0,4" fill="#1e3a5f"/>
+        </marker>
+      </defs>
+      <g id="root"></g>
+    </svg>
+    <div id="tooltip"></div>
+  </div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+// DATA — injected by Python (replace {"nodes": [{"id": "Arthur Griffith", "label": "Arthur Griffith", "type": "PERSON", "description": "Founder of Sinn F\u00e9in and a key political leader during the Irish revolutionary period."}, {"id": "Michael Collins", "label": "Michael Collins", "type": "PERSON", "description": "Director of Organisation of the IRA and key negotiator of the Anglo-Irish Treaty."}, {"id": "Kevin O'Higgins", "label": "Kevin O'Higgins", "type": "PERSON", "description": "Minister in the Irish Free State government who described the administration as conservative revolutionaries."}, {"id": "John Redmond", "label": "John Redmond", "type": "PERSON", "description": "Leader of the Irish Parliamentary Party who supported Home Rule and the British war effort."}, {"id": "Sinn F\u00e9in", "label": "Sinn F\u00e9in", "type": "ORGANISATION", "description": "The political party whose 1918 election manifesto led to the Declaration of Independence."}, {"id": "Irish Republican Army", "label": "Irish Republican Army", "type": "ORGANISATION", "description": "Paramilitary organisation that fought for Irish independence."}, {"id": "Anglo-Irish Treaty", "label": "Anglo-Irish Treaty", "type": "DOCUMENT", "description": "1921 agreement that ended the War of Independence and caused a split in the IRA."}, {"id": "Easter Rising", "label": "Easter Rising", "type": "EVENT", "description": "Armed insurrection in Ireland during Easter Week 1916."}, {"id": "Irish Civil War", "label": "Irish Civil War", "type": "EVENT", "description": "Conflict between pro-treaty and anti-treaty forces in 1922-1923."}, {"id": "Dublin", "label": "Dublin", "type": "PLACE", "description": "Headquarters of the IRA and site of major events like Bloody Sunday."}, {"id": "Irish Parliamentary Party", "label": "Irish Parliamentary Party", "type": "ENTITY", "description": ""}, {"id": "Irish War of Independence", "label": "Irish War of Independence", "type": "EVENT", "description": "Guerrilla war fought between the IRA and British forces from 1919 to 1921."}, {"id": "Irish Republic", "label": "Irish Republic", "type": "ENTITY", "description": ""}, {"id": "Cumann na nGaedheal", "label": "Cumann na nGaedheal", "type": "ENTITY", "description": ""}, {"id": "1916", "label": "1916", "type": "YEAR", "description": "The year the Easter Rising occurred."}, {"id": "Peadar O'Donnell", "label": "Peadar O'Donnell", "type": "PERSON", "description": "An Irish republican and leader of the 1923 hunger strikes in Mountjoy Prison."}, {"id": "Frank Aiken", "label": "Frank Aiken", "type": "PERSON", "description": "Chief of Staff of the anti-treaty IRA who ordered the ceasefire in 1923."}, {"id": "Terence MacSwiney", "label": "Terence MacSwiney", "type": "PERSON", "description": "Lord Mayor of Cork who died on hunger strike in 1920."}, {"id": "Cumann na mBan", "label": "Cumann na mBan", "type": "ORGANISATION", "description": "An Irish republican women's paramilitary organization."}, {"id": "Mountjoy Prison", "label": "Mountjoy Prison", "type": "PLACE", "description": "A major prison in Dublin used to hold Irish republican prisoners."}, {"id": "1923", "label": "1923", "type": "YEAR", "description": "The year the Irish Civil War ended."}, {"id": "Thomas Ashe", "label": "Thomas Ashe", "type": "PERSON", "description": "Irish revolutionary who died in 1917 following forced feeding."}, {"id": "\u00c9amon de Valera", "label": "\u00c9amon de Valera", "type": "PERSON", "description": "President of the Irish Volunteers and later a key figure in the Irish Republic."}, {"id": "James Craig", "label": "James Craig", "type": "PERSON", "description": "First Prime Minister of Northern Ireland and leader of the Ulster Unionist Party."}, {"id": "Government of Ireland Act 1920", "label": "Government of Ireland Act 1920", "type": "DOCUMENT", "description": "British legislation that partitioned Ireland into Northern and Southern Ireland."}, {"id": "Irish Free State", "label": "Irish Free State", "type": "ORGANISATION", "description": "The state established in Ireland following the conclusion of the Irish War of Independence."}, {"id": "Northern Ireland", "label": "Northern Ireland", "type": "PLACE", "description": "The territory created by the partition of Ireland that remained part of the United Kingdom."}, {"id": "1921", "label": "1921", "type": "YEAR", "description": "The year the Anglo-Irish Treaty was signed."}, {"id": "Liam Lynch", "label": "Liam Lynch", "type": "PERSON", "description": "Leader of the anti-Treaty IRA during the Civil War."}, {"id": "B\u00e9al na mBl\u00e1th", "label": "B\u00e9al na mBl\u00e1th", "type": "PLACE", "description": "The location in Cork where Michael Collins was killed in an ambush."}, {"id": "1919", "label": "1919", "type": "YEAR", "description": "The year the Irish War of Independence began."}, {"id": "James Connolly", "label": "James Connolly", "type": "PERSON", "description": "Socialist Republican executed after the 1916 Easter Rising."}, {"id": "Vladimir Lenin", "label": "Vladimir Lenin", "type": "PERSON", "description": "Leader of the Soviet Union who supported Irish independence efforts."}, {"id": "Roddy Connolly", "label": "Roddy Connolly", "type": "PERSON", "description": "Son of James Connolly who visited Lenin in Russia in 1920."}, {"id": "Patrick McCartan", "label": "Patrick McCartan", "type": "PERSON", "description": "Irish republican who traveled to the Soviet Union seeking recognition for the Irish Republic."}, {"id": "Joseph Stalin", "label": "Joseph Stalin", "type": "PERSON", "description": "Soviet leader who met with an IRA delegation in 1925."}, {"id": "Soviet Union", "label": "Soviet Union", "type": "ORGANISATION", "description": "State that provided financial and military support to the IRA."}, {"id": "Labour and Irish History", "label": "Labour and Irish History", "type": "DOCUMENT", "description": "Book authored by James Connolly."}, {"id": "Yuri Andropov", "label": "Yuri Andropov", "type": "PERSON", "description": "Head of the KGB who authorized weapons shipments to the Official IRA."}, {"id": "Royal Irish Constabulary", "label": "Royal Irish Constabulary", "type": "ORGANISATION", "description": "The British government's armed police force in Ireland during the conflict."}, {"id": "Provisional IRA", "label": "Provisional IRA", "type": "ORGANISATION", "description": "A paramilitary group that conducted an insurgency in Northern Ireland from 1969 to 1998."}, {"id": "United Kingdom", "label": "United Kingdom", "type": "ORGANISATION", "description": "The state against which the Provisional IRA fought during the Troubles."}, {"id": "Irish Republican Brotherhood", "label": "Irish Republican Brotherhood", "type": "ORGANISATION", "description": "Secret revolutionary organisation dedicated to the establishment of an independent Irish republic."}, {"id": "General Post Office", "label": "General Post Office", "type": "PLACE", "description": "Headquarters of the 1916 Easter Rising in Dublin."}, {"id": "B\u00e9al na Bl\u00e1th", "label": "B\u00e9al na Bl\u00e1th", "type": "PLACE", "description": "Location in County Cork where Michael Collins was ambushed and killed."}, {"id": "D\u00e1il \u00c9ireann", "label": "D\u00e1il \u00c9ireann", "type": "ORGANISATION", "description": "The revolutionary parliament of the Irish Republic."}, {"id": "Irish Declaration of Independence", "label": "Irish Declaration of Independence", "type": "DOCUMENT", "description": "A document adopted by D\u00e1il \u00c9ireann in 1919 declaring Irish independence."}, {"id": "Mansion House", "label": "Mansion House", "type": "PLACE", "description": "The location in Dublin where the first meeting of the D\u00e1il took place."}, {"id": "Proclamation of the Irish Republic", "label": "Proclamation of the Irish Republic", "type": "DOCUMENT", "description": "The 1916 document ratified by the D\u00e1il in 1919."}, {"id": "Woodrow Wilson", "label": "Woodrow Wilson", "type": "PERSON", "description": "President of the United States during the peace conference period."}, {"id": "Irish War Of Independence", "label": "Irish War Of Independence", "type": "EVENT", "description": "A guerrilla war fought in Ireland from 1919 to 1921 between the Irish Republican Army and British forces."}, {"id": "Irish Declaration Of Independence", "label": "Irish Declaration Of Independence", "type": "DOCUMENT", "description": "A document adopted in 1919 by the First D\u00e1il declaring Ireland an independent republic."}, {"id": "Constitution Of The Irish Free State", "label": "Constitution Of The Irish Free State", "type": "DOCUMENT", "description": "The document that implemented the 1921 Anglo-Irish Treaty in 1922."}, {"id": "Proclamation Of The Irish Republic", "label": "Proclamation Of The Irish Republic", "type": "DOCUMENT", "description": "The document issued during the 1916 Easter Rising declaring an Irish Republic."}, {"id": "Richard Mulcahy", "label": "Richard Mulcahy", "type": "PERSON", "description": "Second in command of the IRA and Minister of Defence."}, {"id": "Irish Volunteers", "label": "Irish Volunteers", "type": "ORGANISATION", "description": "Predecessor organisation to the IRA."}], "links": [{"source": "Arthur Griffith", "target": "Anglo-Irish Treaty", "label": "NEGOTIATED", "description": "Arthur Griffith led the Irish delegation that negotiated the Anglo-Irish Treaty."}, {"source": "Arthur Griffith", "target": "Michael Collins", "label": "ALLIED_WITH", "description": "Arthur Griffith and Michael Collins led the pro-Treaty Provisional Government together."}, {"source": "Arthur Griffith", "target": "Sinn F\u00e9in", "label": "FOUNDED", "description": "Arthur Griffith founded the political party Sinn F\u00e9in."}, {"source": "Michael Collins", "target": "Anglo-Irish Treaty", "label": "SIGNED", "description": "Michael Collins was one of the plenipotentiaries who signed the Anglo-Irish Treaty in 1921."}, {"source": "Michael Collins", "target": "Irish Free State", "label": "LEADER_OF", "description": "Michael Collins was the Chairman of the Provisional Government of the Irish Free State."}, {"source": "Michael Collins", "target": "\u00c9amon de Valera", "label": "OPPOSED", "description": "Michael Collins and \u00c9amon de Valera became political opponents over the Anglo-Irish Treaty."}, {"source": "Michael Collins", "target": "B\u00e9al na mBl\u00e1th", "label": "KILLED_IN", "description": "Michael Collins was killed in an ambush at B\u00e9al na mBl\u00e1th."}, {"source": "Michael Collins", "target": "Irish Republican Army", "label": "LEADER_OF", "description": "Michael Collins served as the Director of Intelligence for the IRA."}, {"source": "Michael Collins", "target": "Irish Republican Brotherhood", "label": "MEMBER_OF", "description": "Michael Collins was a prominent member and later President of the Irish Republican Brotherhood."}, {"source": "Michael Collins", "target": "Easter Rising", "label": "PARTICIPATED_IN", "description": "Michael Collins fought in the Easter Rising in 1916."}, {"source": "Michael Collins", "target": "B\u00e9al na Bl\u00e1th", "label": "EXECUTED_AT", "description": "Michael Collins was killed in an ambush at B\u00e9al na Bl\u00e1th."}, {"source": "Michael Collins", "target": "Sinn F\u00e9in", "label": "MEMBER_OF", "description": "Michael Collins was a leading member of the pro-Treaty faction of Sinn F\u00e9in."}, {"source": "Michael Collins", "target": "Irish Civil War", "label": "PARTICIPATED_IN", "description": "Michael Collins served as commander-in-chief of the National Army during the Irish Civil War."}, {"source": "Kevin O'Higgins", "target": "Cumann na nGaedheal", "label": "MEMBER_OF", "description": "Kevin O'Higgins was a minister in the pro-Treaty party Cumann na nGaedheal."}, {"source": "John Redmond", "target": "Irish Parliamentary Party", "label": "LEADER_OF", "description": "John Redmond served as the leader of the Irish Parliamentary Party."}, {"source": "Sinn F\u00e9in", "target": "Irish Republic", "label": "SUPPORTED", "description": "Sinn F\u00e9in was the political party that formed the first D\u00e1il and declared the Irish Republic."}, {"source": "Sinn F\u00e9in", "target": "Irish Declaration of Independence", "label": "SIGNED", "description": "The Declaration followed the Sinn F\u00e9in election manifesto of 1918."}, {"source": "Irish Republican Army", "target": "Irish War of Independence", "label": "PARTICIPATED_IN", "description": "The Irish Republican Army waged the guerrilla war known as the Irish War of Independence."}, {"source": "Irish Republican Army", "target": "Irish Republic", "label": "PART_OF", "description": "The Irish Republican Army acted as the army of the newly declared Irish Republic."}, {"source": "Irish Republican Army", "target": "Frank Aiken", "label": "LEADER_OF", "description": "Frank Aiken served as the Chief of Staff of the anti-treaty IRA."}, {"source": "Irish Republican Army", "target": "Terence MacSwiney", "label": "MEMBER_OF", "description": "Terence MacSwiney was a prominent member of the republican movement."}, {"source": "Irish Republican Army", "target": "Anglo-Irish Treaty", "label": "OPPOSED", "description": "The anti-treaty faction of the IRA opposed the Anglo-Irish Treaty."}, {"source": "Irish Republican Army", "target": "Irish Free State", "label": "OPPOSED", "description": "Anti-Treaty elements of the IRA opposed the establishment of the Irish Free State."}, {"source": "Irish Republican Army", "target": "Liam Lynch", "label": "LEADER_OF", "description": "Liam Lynch commanded the anti-Treaty IRA during the Civil War."}, {"source": "Irish Republican Army", "target": "Irish Republican Army", "label": "SPLIT_FROM", "description": "The IRA split into pro-Treaty and anti-Treaty factions following the Anglo-Irish Treaty."}, {"source": "Irish Republican Army", "target": "Soviet Union", "label": "OPPOSED", "description": "Some members of the IRA expressed distrust and opposition toward the Soviet Union despite the agreement."}, {"source": "Irish Republican Army", "target": "Joseph Stalin", "label": "SUPPORTED", "description": "Joseph Stalin met with an IRA delegation and agreed to provide financial support."}, {"source": "Irish Republican Army", "target": "Yuri Andropov", "label": "SUPPORTED", "description": "Yuri Andropov authorized weapons shipments to the Official IRA during the Troubles."}, {"source": "Irish Republican Army", "target": "Royal Irish Constabulary", "label": "OPPOSED", "description": "The IRA targeted the Royal Irish Constabulary throughout the Irish War of Independence."}, {"source": "Irish Republican Army", "target": "1919", "label": "IN_YEAR", "description": "The Irish War of Independence, fought by the IRA, began in 1919."}, {"source": "Irish Republican Army", "target": "Irish Civil War", "label": "PARTICIPATED_IN", "description": "The IRA split into pro-Treaty and anti-Treaty factions during the Irish Civil War."}, {"source": "Irish Republican Army", "target": "D\u00e1il \u00c9ireann", "label": "SUPPORTED", "description": "The Irish Republican Army swore an oath of allegiance to the D\u00e1il in 1920."}, {"source": "Irish Republican Army", "target": "Irish Volunteers", "label": "SPLIT_FROM", "description": "The IRA was descended from and reorganised from the Irish Volunteers."}, {"source": "Irish Republican Army", "target": "Richard Mulcahy", "label": "LEADER_OF", "description": "Richard Mulcahy served as second in command of the IRA."}, {"source": "Irish Republican Army", "target": "Dublin", "label": "TOOK_PLACE_AT", "description": "The IRA maintained its headquarters in Dublin."}, {"source": "Anglo-Irish Treaty", "target": "Irish Civil War", "label": "LED_TO", "description": "The signing of the Anglo-Irish Treaty led to the Irish Civil War between opposing factions."}, {"source": "Anglo-Irish Treaty", "target": "\u00c9amon de Valera", "label": "OPPOSED", "description": "\u00c9amon de Valera rejected the Anglo-Irish Treaty, leading to the Irish Civil War."}, {"source": "Anglo-Irish Treaty", "target": "James Craig", "label": "OPPOSED", "description": "James Craig objected to the terms of the Anglo-Irish Treaty regarding the inclusion of Northern Ireland."}, {"source": "Anglo-Irish Treaty", "target": "Irish War of Independence", "label": "LED_TO", "description": "The Anglo-Irish Treaty led to the transition of power to the Irish Free State."}, {"source": "Anglo-Irish Treaty", "target": "Irish War Of Independence", "label": "LED_TO", "description": "The Anglo-Irish Treaty followed the truce that ended the War of Independence."}, {"source": "Anglo-Irish Treaty", "target": "Constitution Of The Irish Free State", "label": "PART_OF", "description": "The Constitution of the Irish Free State implemented the 1921 Treaty."}, {"source": "Anglo-Irish Treaty", "target": "1921", "label": "IN_YEAR", "description": "The Anglo-Irish Treaty was signed in 1921."}, {"source": "Easter Rising", "target": "Dublin", "label": "TOOK_PLACE_AT", "description": "The 1916 Easter Rising was an insurrection that took place in Dublin."}, {"source": "Easter Rising", "target": "1916", "label": "IN_YEAR", "description": "The Easter Rising took place in the year 1916."}, {"source": "Easter Rising", "target": "James Connolly", "label": "KILLED_IN", "description": "James Connolly was executed by firing squad in the aftermath of the Easter Rising."}, {"source": "Easter Rising", "target": "Irish War of Independence", "label": "LED_TO", "description": "The Easter Rising eventually led to the Irish War of Independence."}, {"source": "Easter Rising", "target": "General Post Office", "label": "TOOK_PLACE_AT", "description": "The Easter Rising had its headquarters at the General Post Office in Dublin."}, {"source": "Irish Civil War", "target": "1923", "label": "IN_YEAR", "description": "The Irish Civil War concluded in 1923."}, {"source": "Irish Civil War", "target": "Peadar O'Donnell", "label": "PARTICIPATED_IN", "description": "Peadar O'Donnell was an internee during the Irish Civil War."}, {"source": "Irish Civil War", "target": "Frank Aiken", "label": "COMMANDED_IN", "description": "Frank Aiken commanded the anti-treaty IRA during the Irish Civil War."}, {"source": "Irish Civil War", "target": "1919", "label": "IN_YEAR", "description": "The conflict had its roots in the political developments starting in 1919."}, {"source": "Irish War of Independence", "target": "1921", "label": "IN_YEAR", "description": "The Irish War of Independence concluded in 1921 with a truce and the subsequent Treaty."}, {"source": "Irish War of Independence", "target": "1919", "label": "IN_YEAR", "description": "The Irish War of Independence began in 1919."}, {"source": "Irish War of Independence", "target": "Irish Free State", "label": "LED_TO", "description": "The Irish War of Independence ended in the establishment of the Irish Free State."}, {"source": "Peadar O'Donnell", "target": "Mountjoy Prison", "label": "IMPRISONED_AT", "description": "Peadar O'Donnell was a prisoner and leader of the hunger strike at Mountjoy Prison."}, {"source": "Cumann na mBan", "target": "Mountjoy Prison", "label": "PARTICIPATED_IN", "description": "Members of Cumann na mBan protested outside Mountjoy Prison."}, {"source": "Mountjoy Prison", "target": "Thomas Ashe", "label": "EXECUTED_AT", "description": "Thomas Ashe died in Mountjoy Prison following forced feeding."}, {"source": "\u00c9amon de Valera", "target": "Irish Volunteers", "label": "LEADER_OF", "description": "\u00c9amon de Valera was elected president of the Irish Volunteers in 1917."}, {"source": "James Craig", "target": "Northern Ireland", "label": "LEADER_OF", "description": "James Craig served as the first Prime Minister of Northern Ireland."}, {"source": "Government of Ireland Act 1920", "target": "Northern Ireland", "label": "LED_TO", "description": "The Government of Ireland Act 1920 provided the legal framework for the creation of Northern Ireland."}, {"source": "1919", "target": "Irish Declaration of Independence", "label": "IN_YEAR", "description": "The Declaration of Independence was adopted in 1919."}, {"source": "1919", "target": "Irish War Of Independence", "label": "IN_YEAR", "description": "The Irish War of Independence began in 1919."}, {"source": "James Connolly", "target": "Labour and Irish History", "label": "SIGNED", "description": "James Connolly authored the book Labour and Irish History."}, {"source": "Vladimir Lenin", "target": "Roddy Connolly", "label": "PARTICIPATED_IN", "description": "Roddy Connolly visited Vladimir Lenin in Russia in 1920."}, {"source": "Patrick McCartan", "target": "Soviet Union", "label": "PARTICIPATED_IN", "description": "Patrick McCartan traveled to the Soviet Union to seek formal recognition for the Irish Republic."}, {"source": "Provisional IRA", "target": "United Kingdom", "label": "OPPOSED", "description": "The Provisional IRA conducted an insurgency against the United Kingdom."}, {"source": "D\u00e1il \u00c9ireann", "target": "Irish Declaration of Independence", "label": "SIGNED", "description": "D\u00e1il \u00c9ireann adopted the Irish Declaration of Independence at its first meeting."}, {"source": "D\u00e1il \u00c9ireann", "target": "Proclamation of the Irish Republic", "label": "SIGNED", "description": "The D\u00e1il ratified the 1916 Proclamation of the Irish Republic."}, {"source": "Irish Declaration of Independence", "target": "Mansion House", "label": "TOOK_PLACE_AT", "description": "The adoption of the Declaration took place at the Mansion House."}, {"source": "Irish Declaration Of Independence", "target": "Proclamation Of The Irish Republic", "label": "PART_OF", "description": "The 1919 Declaration was presented as a ratification of the 1916 Proclamation."}], "communities": 14} with real data)
+// ═══════════════════════════════════════════════════════════════════════════
+const GRAPH_DATA = {"nodes": [{"id": "Arthur Griffith", "label": "Arthur Griffith", "type": "PERSON", "description": "Founder of Sinn F\u00e9in and a key political leader during the Irish revolutionary period."}, {"id": "Michael Collins", "label": "Michael Collins", "type": "PERSON", "description": "Director of Organisation of the IRA and key negotiator of the Anglo-Irish Treaty."}, {"id": "Kevin O'Higgins", "label": "Kevin O'Higgins", "type": "PERSON", "description": "Minister in the Irish Free State government who described the administration as conservative revolutionaries."}, {"id": "John Redmond", "label": "John Redmond", "type": "PERSON", "description": "Leader of the Irish Parliamentary Party who supported Home Rule and the British war effort."}, {"id": "Sinn F\u00e9in", "label": "Sinn F\u00e9in", "type": "ORGANISATION", "description": "The political party whose 1918 election manifesto led to the Declaration of Independence."}, {"id": "Irish Republican Army", "label": "Irish Republican Army", "type": "ORGANISATION", "description": "Paramilitary organisation that fought for Irish independence."}, {"id": "Anglo-Irish Treaty", "label": "Anglo-Irish Treaty", "type": "DOCUMENT", "description": "1921 agreement that ended the War of Independence and caused a split in the IRA."}, {"id": "Easter Rising", "label": "Easter Rising", "type": "EVENT", "description": "Armed insurrection in Ireland during Easter Week 1916."}, {"id": "Irish Civil War", "label": "Irish Civil War", "type": "EVENT", "description": "Conflict between pro-treaty and anti-treaty forces in 1922-1923."}, {"id": "Dublin", "label": "Dublin", "type": "PLACE", "description": "Headquarters of the IRA and site of major events like Bloody Sunday."}, {"id": "Irish Parliamentary Party", "label": "Irish Parliamentary Party", "type": "ENTITY", "description": ""}, {"id": "Irish War of Independence", "label": "Irish War of Independence", "type": "EVENT", "description": "Guerrilla war fought between the IRA and British forces from 1919 to 1921."}, {"id": "Irish Republic", "label": "Irish Republic", "type": "ENTITY", "description": ""}, {"id": "Cumann na nGaedheal", "label": "Cumann na nGaedheal", "type": "ENTITY", "description": ""}, {"id": "1916", "label": "1916", "type": "YEAR", "description": "The year the Easter Rising occurred."}, {"id": "Peadar O'Donnell", "label": "Peadar O'Donnell", "type": "PERSON", "description": "An Irish republican and leader of the 1923 hunger strikes in Mountjoy Prison."}, {"id": "Frank Aiken", "label": "Frank Aiken", "type": "PERSON", "description": "Chief of Staff of the anti-treaty IRA who ordered the ceasefire in 1923."}, {"id": "Terence MacSwiney", "label": "Terence MacSwiney", "type": "PERSON", "description": "Lord Mayor of Cork who died on hunger strike in 1920."}, {"id": "Cumann na mBan", "label": "Cumann na mBan", "type": "ORGANISATION", "description": "An Irish republican women's paramilitary organization."}, {"id": "Mountjoy Prison", "label": "Mountjoy Prison", "type": "PLACE", "description": "A major prison in Dublin used to hold Irish republican prisoners."}, {"id": "1923", "label": "1923", "type": "YEAR", "description": "The year the Irish Civil War ended."}, {"id": "Thomas Ashe", "label": "Thomas Ashe", "type": "PERSON", "description": "Irish revolutionary who died in 1917 following forced feeding."}, {"id": "\u00c9amon de Valera", "label": "\u00c9amon de Valera", "type": "PERSON", "description": "President of the Irish Volunteers and later a key figure in the Irish Republic."}, {"id": "James Craig", "label": "James Craig", "type": "PERSON", "description": "First Prime Minister of Northern Ireland and leader of the Ulster Unionist Party."}, {"id": "Government of Ireland Act 1920", "label": "Government of Ireland Act 1920", "type": "DOCUMENT", "description": "British legislation that partitioned Ireland into Northern and Southern Ireland."}, {"id": "Irish Free State", "label": "Irish Free State", "type": "ORGANISATION", "description": "The state established in Ireland following the conclusion of the Irish War of Independence."}, {"id": "Northern Ireland", "label": "Northern Ireland", "type": "PLACE", "description": "The territory created by the partition of Ireland that remained part of the United Kingdom."}, {"id": "1921", "label": "1921", "type": "YEAR", "description": "The year the Anglo-Irish Treaty was signed."}, {"id": "Liam Lynch", "label": "Liam Lynch", "type": "PERSON", "description": "Leader of the anti-Treaty IRA during the Civil War."}, {"id": "B\u00e9al na mBl\u00e1th", "label": "B\u00e9al na mBl\u00e1th", "type": "PLACE", "description": "The location in Cork where Michael Collins was killed in an ambush."}, {"id": "1919", "label": "1919", "type": "YEAR", "description": "The year the Irish War of Independence began."}, {"id": "James Connolly", "label": "James Connolly", "type": "PERSON", "description": "Socialist Republican executed after the 1916 Easter Rising."}, {"id": "Vladimir Lenin", "label": "Vladimir Lenin", "type": "PERSON", "description": "Leader of the Soviet Union who supported Irish independence efforts."}, {"id": "Roddy Connolly", "label": "Roddy Connolly", "type": "PERSON", "description": "Son of James Connolly who visited Lenin in Russia in 1920."}, {"id": "Patrick McCartan", "label": "Patrick McCartan", "type": "PERSON", "description": "Irish republican who traveled to the Soviet Union seeking recognition for the Irish Republic."}, {"id": "Joseph Stalin", "label": "Joseph Stalin", "type": "PERSON", "description": "Soviet leader who met with an IRA delegation in 1925."}, {"id": "Soviet Union", "label": "Soviet Union", "type": "ORGANISATION", "description": "State that provided financial and military support to the IRA."}, {"id": "Labour and Irish History", "label": "Labour and Irish History", "type": "DOCUMENT", "description": "Book authored by James Connolly."}, {"id": "Yuri Andropov", "label": "Yuri Andropov", "type": "PERSON", "description": "Head of the KGB who authorized weapons shipments to the Official IRA."}, {"id": "Royal Irish Constabulary", "label": "Royal Irish Constabulary", "type": "ORGANISATION", "description": "The British government's armed police force in Ireland during the conflict."}, {"id": "Provisional IRA", "label": "Provisional IRA", "type": "ORGANISATION", "description": "A paramilitary group that conducted an insurgency in Northern Ireland from 1969 to 1998."}, {"id": "United Kingdom", "label": "United Kingdom", "type": "ORGANISATION", "description": "The state against which the Provisional IRA fought during the Troubles."}, {"id": "Irish Republican Brotherhood", "label": "Irish Republican Brotherhood", "type": "ORGANISATION", "description": "Secret revolutionary organisation dedicated to the establishment of an independent Irish republic."}, {"id": "General Post Office", "label": "General Post Office", "type": "PLACE", "description": "Headquarters of the 1916 Easter Rising in Dublin."}, {"id": "B\u00e9al na Bl\u00e1th", "label": "B\u00e9al na Bl\u00e1th", "type": "PLACE", "description": "Location in County Cork where Michael Collins was ambushed and killed."}, {"id": "D\u00e1il \u00c9ireann", "label": "D\u00e1il \u00c9ireann", "type": "ORGANISATION", "description": "The revolutionary parliament of the Irish Republic."}, {"id": "Irish Declaration of Independence", "label": "Irish Declaration of Independence", "type": "DOCUMENT", "description": "A document adopted by D\u00e1il \u00c9ireann in 1919 declaring Irish independence."}, {"id": "Mansion House", "label": "Mansion House", "type": "PLACE", "description": "The location in Dublin where the first meeting of the D\u00e1il took place."}, {"id": "Proclamation of the Irish Republic", "label": "Proclamation of the Irish Republic", "type": "DOCUMENT", "description": "The 1916 document ratified by the D\u00e1il in 1919."}, {"id": "Woodrow Wilson", "label": "Woodrow Wilson", "type": "PERSON", "description": "President of the United States during the peace conference period."}, {"id": "Irish War Of Independence", "label": "Irish War Of Independence", "type": "EVENT", "description": "A guerrilla war fought in Ireland from 1919 to 1921 between the Irish Republican Army and British forces."}, {"id": "Irish Declaration Of Independence", "label": "Irish Declaration Of Independence", "type": "DOCUMENT", "description": "A document adopted in 1919 by the First D\u00e1il declaring Ireland an independent republic."}, {"id": "Constitution Of The Irish Free State", "label": "Constitution Of The Irish Free State", "type": "DOCUMENT", "description": "The document that implemented the 1921 Anglo-Irish Treaty in 1922."}, {"id": "Proclamation Of The Irish Republic", "label": "Proclamation Of The Irish Republic", "type": "DOCUMENT", "description": "The document issued during the 1916 Easter Rising declaring an Irish Republic."}, {"id": "Richard Mulcahy", "label": "Richard Mulcahy", "type": "PERSON", "description": "Second in command of the IRA and Minister of Defence."}, {"id": "Irish Volunteers", "label": "Irish Volunteers", "type": "ORGANISATION", "description": "Predecessor organisation to the IRA."}], "links": [{"source": "Arthur Griffith", "target": "Anglo-Irish Treaty", "label": "NEGOTIATED", "description": "Arthur Griffith led the Irish delegation that negotiated the Anglo-Irish Treaty."}, {"source": "Arthur Griffith", "target": "Michael Collins", "label": "ALLIED_WITH", "description": "Arthur Griffith and Michael Collins led the pro-Treaty Provisional Government together."}, {"source": "Arthur Griffith", "target": "Sinn F\u00e9in", "label": "FOUNDED", "description": "Arthur Griffith founded the political party Sinn F\u00e9in."}, {"source": "Michael Collins", "target": "Anglo-Irish Treaty", "label": "SIGNED", "description": "Michael Collins was one of the plenipotentiaries who signed the Anglo-Irish Treaty in 1921."}, {"source": "Michael Collins", "target": "Irish Free State", "label": "LEADER_OF", "description": "Michael Collins was the Chairman of the Provisional Government of the Irish Free State."}, {"source": "Michael Collins", "target": "\u00c9amon de Valera", "label": "OPPOSED", "description": "Michael Collins and \u00c9amon de Valera became political opponents over the Anglo-Irish Treaty."}, {"source": "Michael Collins", "target": "B\u00e9al na mBl\u00e1th", "label": "KILLED_IN", "description": "Michael Collins was killed in an ambush at B\u00e9al na mBl\u00e1th."}, {"source": "Michael Collins", "target": "Irish Republican Army", "label": "LEADER_OF", "description": "Michael Collins served as the Director of Intelligence for the IRA."}, {"source": "Michael Collins", "target": "Irish Republican Brotherhood", "label": "MEMBER_OF", "description": "Michael Collins was a prominent member and later President of the Irish Republican Brotherhood."}, {"source": "Michael Collins", "target": "Easter Rising", "label": "PARTICIPATED_IN", "description": "Michael Collins fought in the Easter Rising in 1916."}, {"source": "Michael Collins", "target": "B\u00e9al na Bl\u00e1th", "label": "EXECUTED_AT", "description": "Michael Collins was killed in an ambush at B\u00e9al na Bl\u00e1th."}, {"source": "Michael Collins", "target": "Sinn F\u00e9in", "label": "MEMBER_OF", "description": "Michael Collins was a leading member of the pro-Treaty faction of Sinn F\u00e9in."}, {"source": "Michael Collins", "target": "Irish Civil War", "label": "PARTICIPATED_IN", "description": "Michael Collins served as commander-in-chief of the National Army during the Irish Civil War."}, {"source": "Kevin O'Higgins", "target": "Cumann na nGaedheal", "label": "MEMBER_OF", "description": "Kevin O'Higgins was a minister in the pro-Treaty party Cumann na nGaedheal."}, {"source": "John Redmond", "target": "Irish Parliamentary Party", "label": "LEADER_OF", "description": "John Redmond served as the leader of the Irish Parliamentary Party."}, {"source": "Sinn F\u00e9in", "target": "Irish Republic", "label": "SUPPORTED", "description": "Sinn F\u00e9in was the political party that formed the first D\u00e1il and declared the Irish Republic."}, {"source": "Sinn F\u00e9in", "target": "Irish Declaration of Independence", "label": "SIGNED", "description": "The Declaration followed the Sinn F\u00e9in election manifesto of 1918."}, {"source": "Irish Republican Army", "target": "Irish War of Independence", "label": "PARTICIPATED_IN", "description": "The Irish Republican Army waged the guerrilla war known as the Irish War of Independence."}, {"source": "Irish Republican Army", "target": "Irish Republic", "label": "PART_OF", "description": "The Irish Republican Army acted as the army of the newly declared Irish Republic."}, {"source": "Irish Republican Army", "target": "Frank Aiken", "label": "LEADER_OF", "description": "Frank Aiken served as the Chief of Staff of the anti-treaty IRA."}, {"source": "Irish Republican Army", "target": "Terence MacSwiney", "label": "MEMBER_OF", "description": "Terence MacSwiney was a prominent member of the republican movement."}, {"source": "Irish Republican Army", "target": "Anglo-Irish Treaty", "label": "OPPOSED", "description": "The anti-treaty faction of the IRA opposed the Anglo-Irish Treaty."}, {"source": "Irish Republican Army", "target": "Irish Free State", "label": "OPPOSED", "description": "Anti-Treaty elements of the IRA opposed the establishment of the Irish Free State."}, {"source": "Irish Republican Army", "target": "Liam Lynch", "label": "LEADER_OF", "description": "Liam Lynch commanded the anti-Treaty IRA during the Civil War."}, {"source": "Irish Republican Army", "target": "Irish Republican Army", "label": "SPLIT_FROM", "description": "The IRA split into pro-Treaty and anti-Treaty factions following the Anglo-Irish Treaty."}, {"source": "Irish Republican Army", "target": "Soviet Union", "label": "OPPOSED", "description": "Some members of the IRA expressed distrust and opposition toward the Soviet Union despite the agreement."}, {"source": "Irish Republican Army", "target": "Joseph Stalin", "label": "SUPPORTED", "description": "Joseph Stalin met with an IRA delegation and agreed to provide financial support."}, {"source": "Irish Republican Army", "target": "Yuri Andropov", "label": "SUPPORTED", "description": "Yuri Andropov authorized weapons shipments to the Official IRA during the Troubles."}, {"source": "Irish Republican Army", "target": "Royal Irish Constabulary", "label": "OPPOSED", "description": "The IRA targeted the Royal Irish Constabulary throughout the Irish War of Independence."}, {"source": "Irish Republican Army", "target": "1919", "label": "IN_YEAR", "description": "The Irish War of Independence, fought by the IRA, began in 1919."}, {"source": "Irish Republican Army", "target": "Irish Civil War", "label": "PARTICIPATED_IN", "description": "The IRA split into pro-Treaty and anti-Treaty factions during the Irish Civil War."}, {"source": "Irish Republican Army", "target": "D\u00e1il \u00c9ireann", "label": "SUPPORTED", "description": "The Irish Republican Army swore an oath of allegiance to the D\u00e1il in 1920."}, {"source": "Irish Republican Army", "target": "Irish Volunteers", "label": "SPLIT_FROM", "description": "The IRA was descended from and reorganised from the Irish Volunteers."}, {"source": "Irish Republican Army", "target": "Richard Mulcahy", "label": "LEADER_OF", "description": "Richard Mulcahy served as second in command of the IRA."}, {"source": "Irish Republican Army", "target": "Dublin", "label": "TOOK_PLACE_AT", "description": "The IRA maintained its headquarters in Dublin."}, {"source": "Anglo-Irish Treaty", "target": "Irish Civil War", "label": "LED_TO", "description": "The signing of the Anglo-Irish Treaty led to the Irish Civil War between opposing factions."}, {"source": "Anglo-Irish Treaty", "target": "\u00c9amon de Valera", "label": "OPPOSED", "description": "\u00c9amon de Valera rejected the Anglo-Irish Treaty, leading to the Irish Civil War."}, {"source": "Anglo-Irish Treaty", "target": "James Craig", "label": "OPPOSED", "description": "James Craig objected to the terms of the Anglo-Irish Treaty regarding the inclusion of Northern Ireland."}, {"source": "Anglo-Irish Treaty", "target": "Irish War of Independence", "label": "LED_TO", "description": "The Anglo-Irish Treaty led to the transition of power to the Irish Free State."}, {"source": "Anglo-Irish Treaty", "target": "Irish War Of Independence", "label": "LED_TO", "description": "The Anglo-Irish Treaty followed the truce that ended the War of Independence."}, {"source": "Anglo-Irish Treaty", "target": "Constitution Of The Irish Free State", "label": "PART_OF", "description": "The Constitution of the Irish Free State implemented the 1921 Treaty."}, {"source": "Anglo-Irish Treaty", "target": "1921", "label": "IN_YEAR", "description": "The Anglo-Irish Treaty was signed in 1921."}, {"source": "Easter Rising", "target": "Dublin", "label": "TOOK_PLACE_AT", "description": "The 1916 Easter Rising was an insurrection that took place in Dublin."}, {"source": "Easter Rising", "target": "1916", "label": "IN_YEAR", "description": "The Easter Rising took place in the year 1916."}, {"source": "Easter Rising", "target": "James Connolly", "label": "KILLED_IN", "description": "James Connolly was executed by firing squad in the aftermath of the Easter Rising."}, {"source": "Easter Rising", "target": "Irish War of Independence", "label": "LED_TO", "description": "The Easter Rising eventually led to the Irish War of Independence."}, {"source": "Easter Rising", "target": "General Post Office", "label": "TOOK_PLACE_AT", "description": "The Easter Rising had its headquarters at the General Post Office in Dublin."}, {"source": "Irish Civil War", "target": "1923", "label": "IN_YEAR", "description": "The Irish Civil War concluded in 1923."}, {"source": "Irish Civil War", "target": "Peadar O'Donnell", "label": "PARTICIPATED_IN", "description": "Peadar O'Donnell was an internee during the Irish Civil War."}, {"source": "Irish Civil War", "target": "Frank Aiken", "label": "COMMANDED_IN", "description": "Frank Aiken commanded the anti-treaty IRA during the Irish Civil War."}, {"source": "Irish Civil War", "target": "1919", "label": "IN_YEAR", "description": "The conflict had its roots in the political developments starting in 1919."}, {"source": "Irish War of Independence", "target": "1921", "label": "IN_YEAR", "description": "The Irish War of Independence concluded in 1921 with a truce and the subsequent Treaty."}, {"source": "Irish War of Independence", "target": "1919", "label": "IN_YEAR", "description": "The Irish War of Independence began in 1919."}, {"source": "Irish War of Independence", "target": "Irish Free State", "label": "LED_TO", "description": "The Irish War of Independence ended in the establishment of the Irish Free State."}, {"source": "Peadar O'Donnell", "target": "Mountjoy Prison", "label": "IMPRISONED_AT", "description": "Peadar O'Donnell was a prisoner and leader of the hunger strike at Mountjoy Prison."}, {"source": "Cumann na mBan", "target": "Mountjoy Prison", "label": "PARTICIPATED_IN", "description": "Members of Cumann na mBan protested outside Mountjoy Prison."}, {"source": "Mountjoy Prison", "target": "Thomas Ashe", "label": "EXECUTED_AT", "description": "Thomas Ashe died in Mountjoy Prison following forced feeding."}, {"source": "\u00c9amon de Valera", "target": "Irish Volunteers", "label": "LEADER_OF", "description": "\u00c9amon de Valera was elected president of the Irish Volunteers in 1917."}, {"source": "James Craig", "target": "Northern Ireland", "label": "LEADER_OF", "description": "James Craig served as the first Prime Minister of Northern Ireland."}, {"source": "Government of Ireland Act 1920", "target": "Northern Ireland", "label": "LED_TO", "description": "The Government of Ireland Act 1920 provided the legal framework for the creation of Northern Ireland."}, {"source": "1919", "target": "Irish Declaration of Independence", "label": "IN_YEAR", "description": "The Declaration of Independence was adopted in 1919."}, {"source": "1919", "target": "Irish War Of Independence", "label": "IN_YEAR", "description": "The Irish War of Independence began in 1919."}, {"source": "James Connolly", "target": "Labour and Irish History", "label": "SIGNED", "description": "James Connolly authored the book Labour and Irish History."}, {"source": "Vladimir Lenin", "target": "Roddy Connolly", "label": "PARTICIPATED_IN", "description": "Roddy Connolly visited Vladimir Lenin in Russia in 1920."}, {"source": "Patrick McCartan", "target": "Soviet Union", "label": "PARTICIPATED_IN", "description": "Patrick McCartan traveled to the Soviet Union to seek formal recognition for the Irish Republic."}, {"source": "Provisional IRA", "target": "United Kingdom", "label": "OPPOSED", "description": "The Provisional IRA conducted an insurgency against the United Kingdom."}, {"source": "D\u00e1il \u00c9ireann", "target": "Irish Declaration of Independence", "label": "SIGNED", "description": "D\u00e1il \u00c9ireann adopted the Irish Declaration of Independence at its first meeting."}, {"source": "D\u00e1il \u00c9ireann", "target": "Proclamation of the Irish Republic", "label": "SIGNED", "description": "The D\u00e1il ratified the 1916 Proclamation of the Irish Republic."}, {"source": "Irish Declaration of Independence", "target": "Mansion House", "label": "TOOK_PLACE_AT", "description": "The adoption of the Declaration took place at the Mansion House."}, {"source": "Irish Declaration Of Independence", "target": "Proclamation Of The Irish Republic", "label": "PART_OF", "description": "The 1919 Declaration was presented as a ratification of the 1916 Proclamation."}], "communities": 14};
+
+// ═══════════════════════════════════════════════════════════════════════════
+// COLOUR MAP
+// ═══════════════════════════════════════════════════════════════════════════
+const COLOR_MAP = {
+  ORGANIZATION: "#4ECDC4",
+  PERSON:       "#FF6B6B",
+  LEGISLATION:  "#60a5fa",
+  LEGAL_CASE:   "#FBBF24",
+  CONCEPT:      "#86efac",
+  GOVERNMENT:   "#c084fc",
+  AI_SYSTEM:    "#fb923c",
+  OTHER:        "#94a3b8",
+};
+
+function nodeColor(type) {
+  return COLOR_MAP[type] || COLOR_MAP.OTHER;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SETUP
+// ═══════════════════════════════════════════════════════════════════════════
+const svg       = d3.select("#graph");
+const root      = d3.select("#root");
+const tooltip   = document.getElementById("tooltip");
+const container = document.getElementById("graph-container");
+
+let W = container.clientWidth;
+let H = container.clientHeight;
+
+// Zoom behaviour
+const zoom = d3.zoom()
+  .scaleExtent([0.1, 4])
+  .on("zoom", e => root.attr("transform", e.transform));
+svg.call(zoom);
+
+// ═══════════════════════════════════════════════════════════════════════════
+// FORCE SIMULATION
+// ═══════════════════════════════════════════════════════════════════════════
+const nodes = GRAPH_DATA.nodes.map(d => ({ ...d }));
+const links = GRAPH_DATA.links.map(d => ({ ...d }));
+
+// Compute degree for node sizing
+const degreeMap = {};
+links.forEach(l => {
+  degreeMap[l.source] = (degreeMap[l.source] || 0) + 1;
+  degreeMap[l.target] = (degreeMap[l.target] || 0) + 1;
+});
+nodes.forEach(n => { n.degree = degreeMap[n.id] || 1; });
+
+const maxDeg = Math.max(...nodes.map(n => n.degree));
+const minDeg = Math.min(...nodes.map(n => n.degree));
+const nodeRadius = d => {
+  const t = (d.degree - minDeg) / (maxDeg - minDeg || 1);
+  return 8 + t * 28;  // 8px → 36px
+};
+
+let simulation = d3.forceSimulation(nodes)
+  .force("link",   d3.forceLink(links).id(d => d.id).distance(120))
+  .force("charge", d3.forceManyBody().strength(-300))
+  .force("center", d3.forceCenter(W / 2, H / 2))
+  .force("collision", d3.forceCollide().radius(d => nodeRadius(d) + 6));
+
+// ═══════════════════════════════════════════════════════════════════════════
+// DRAW LINKS
+// ═══════════════════════════════════════════════════════════════════════════
+const linkGroup = root.append("g").attr("class", "links");
+const labelGroup = root.append("g").attr("class", "edge-labels");
+const nodeGroup  = root.append("g").attr("class", "nodes");
+
+const link = linkGroup.selectAll("line")
+  .data(links)
+  .join("line")
+  .attr("class", "link")
+  .attr("marker-end", "url(#arrow)");
+
+const edgeLabel = labelGroup.selectAll("text")
+  .data(links)
+  .join("text")
+  .attr("class", "edge-label")
+  .text(d => d.label || "");
+
+// ═══════════════════════════════════════════════════════════════════════════
+// DRAW NODES
+// ═══════════════════════════════════════════════════════════════════════════
+const node = nodeGroup.selectAll("g")
+  .data(nodes)
+  .join("g")
+  .attr("class", "node")
+  .call(d3.drag()
+    .on("start", dragStart)
+    .on("drag",  dragged)
+    .on("end",   dragEnd));
+
+// Circle
+node.append("circle")
+  .attr("r", nodeRadius)
+  .attr("fill", d => nodeColor(d.type));
+
+// Label (shown below circle for large nodes, hidden for tiny ones)
+node.append("text")
+  .attr("dy", d => nodeRadius(d) + 11)
+  .text(d => d.label.length > 20 ? d.label.slice(0, 18) + "…" : d.label)
+  .style("font-size", d => d.degree > 3 ? "11px" : "9px")
+  .style("opacity", d => d.degree > 2 ? 1 : 0.5);
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SIMULATION TICK
+// ═══════════════════════════════════════════════════════════════════════════
+simulation.on("tick", () => {
+  link
+    .attr("x1", d => d.source.x)
+    .attr("y1", d => d.source.y)
+    .attr("x2", d => d.target.x)
+    .attr("y2", d => d.target.y);
+
+  edgeLabel
+    .attr("x", d => (d.source.x + d.target.x) / 2)
+    .attr("y", d => (d.source.y + d.target.y) / 2);
+
+  node.attr("transform", d => `translate(${d.x},${d.y})`);
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// TOOLTIP & HOVER
+// ═══════════════════════════════════════════════════════════════════════════
+let selectedNode = null;
+
+node.on("mouseover", (e, d) => {
+  const connections = links.filter(l =>
+    l.source.id === d.id || l.target.id === d.id
+  ).length;
+
+  tooltip.innerHTML = `
+    <div class="tt-name">${d.label}</div>
+    <div class="tt-type" style="color:${nodeColor(d.type)}">${d.type}</div>
+    ${d.description ? `<div class="tt-desc">${d.description}</div>` : ""}
+    <div class="tt-connections"><span>${connections}</span> connection${connections !== 1 ? "s" : ""}</div>
+  `;
+  tooltip.classList.add("visible");
+  positionTooltip(e);
+})
+.on("mousemove", positionTooltip)
+.on("mouseleave", () => tooltip.classList.remove("visible"))
+.on("click", (e, d) => {
+  e.stopPropagation();
+  if (selectedNode === d.id) {
+    clearSelection();
+  } else {
+    selectNode(d);
+  }
+});
+
+svg.on("click", clearSelection);
+
+function positionTooltip(e) {
+  const rect = container.getBoundingClientRect();
+  let x = e.clientX - rect.left + 14;
+  let y = e.clientY - rect.top  - 10;
+  if (x + 280 > W) x = e.clientX - rect.left - 280;
+  tooltip.style.left = x + "px";
+  tooltip.style.top  = y + "px";
+}
+
+function selectNode(d) {
+  selectedNode = d.id;
+  const connectedIds = new Set([d.id]);
+  links.forEach(l => {
+    if (l.source.id === d.id) connectedIds.add(l.target.id);
+    if (l.target.id === d.id) connectedIds.add(l.source.id);
+  });
+
+  node.classed("selected", n => n.id === d.id);
+  node.classed("dimmed",   n => !connectedIds.has(n.id));
+  link.classed("highlighted", l => l.source.id === d.id || l.target.id === d.id);
+  link.classed("dimmed",      l => l.source.id !== d.id && l.target.id !== d.id);
+}
+
+function clearSelection() {
+  selectedNode = null;
+  node.classed("selected dimmed", false);
+  link.classed("highlighted dimmed", false);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// DRAG
+// ═══════════════════════════════════════════════════════════════════════════
+function dragStart(e, d) {
+  if (!e.active) simulation.alphaTarget(0.3).restart();
+  d.fx = d.x; d.fy = d.y;
+}
+function dragged(e, d)   { d.fx = e.x; d.fy = e.y; }
+function dragEnd(e, d)   {
+  if (!e.active) simulation.alphaTarget(0);
+  d.fx = null; d.fy = null;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// LEGEND
+// ═══════════════════════════════════════════════════════════════════════════
+const typeCounts = {};
+nodes.forEach(n => { typeCounts[n.type] = (typeCounts[n.type] || 0) + 1; });
+
+const hiddenTypes = new Set();
+const legendEl = document.getElementById("legend");
+
+Object.entries(COLOR_MAP).forEach(([type, color]) => {
+  if (!typeCounts[type]) return;
+  const item = document.createElement("div");
+  item.className = "legend-item";
+  item.innerHTML = `
+    <div class="legend-dot" style="background:${color}"></div>
+    <span class="legend-name">${type}</span>
+    <span class="legend-count">${typeCounts[type]}</span>
+  `;
+  item.addEventListener("click", () => {
+    if (hiddenTypes.has(type)) {
+      hiddenTypes.delete(type);
+      item.classList.remove("disabled");
+    } else {
+      hiddenTypes.add(type);
+      item.classList.add("disabled");
+    }
+    applyTypeFilter();
+  });
+  legendEl.appendChild(item);
+});
+
+function applyTypeFilter() {
+  node.style("display", d => hiddenTypes.has(d.type) ? "none" : null);
+  link.style("display", d => {
+    const sHidden = hiddenTypes.has(d.source.type);
+    const tHidden = hiddenTypes.has(d.target.type);
+    return sHidden || tHidden ? "none" : null;
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SEARCH
+// ═══════════════════════════════════════════════════════════════════════════
+document.getElementById("search").addEventListener("input", e => {
+  const q = e.target.value.toLowerCase().trim();
+  if (!q) { clearSelection(); return; }
+  const match = nodes.find(n => n.label.toLowerCase().includes(q));
+  if (match) selectNode(match);
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CONTROLS
+// ═══════════════════════════════════════════════════════════════════════════
+document.getElementById("link-distance").addEventListener("input", e => {
+  simulation.force("link").distance(+e.target.value);
+  simulation.alpha(0.3).restart();
+});
+
+document.getElementById("charge").addEventListener("input", e => {
+  simulation.force("charge").strength(+e.target.value);
+  simulation.alpha(0.3).restart();
+});
+
+document.getElementById("label-threshold").addEventListener("input", e => {
+  const threshold = +e.target.value;
+  edgeLabel.classed("visible", d => {
+    const minDeg = Math.min(d.source.degree || 1, d.target.degree || 1);
+    return minDeg >= threshold;
+  });
+});
+
+document.getElementById("btn-reset").addEventListener("click", () => {
+  svg.transition().duration(500).call(
+    zoom.transform, d3.zoomIdentity.translate(0, 0).scale(1)
+  );
+});
+
+document.getElementById("btn-all").addEventListener("click", () => {
+  hiddenTypes.clear();
+  document.querySelectorAll(".legend-item").forEach(el => el.classList.remove("disabled"));
+  applyTypeFilter();
+  clearSelection();
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// STATS
+// ═══════════════════════════════════════════════════════════════════════════
+document.getElementById("stat-nodes").textContent = nodes.length;
+document.getElementById("stat-edges").textContent = links.length;
+document.getElementById("stat-communities").textContent =
+  GRAPH_DATA.communities !== undefined ? GRAPH_DATA.communities : "—";
+
+// ═══════════════════════════════════════════════════════════════════════════
+// RESIZE
+// ═══════════════════════════════════════════════════════════════════════════
+window.addEventListener("resize", () => {
+  W = container.clientWidth;
+  H = container.clientHeight;
+  simulation.force("center", d3.forceCenter(W / 2, H / 2));
+  simulation.alpha(0.1).restart();
+});
+</script>
+</body>
+</html>

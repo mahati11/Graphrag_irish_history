@@ -1,0 +1,10 @@
+{
+  "framework": null,
+  "outputDirectory": "public",
+  "functions": {
+    "api/query.py": {
+      "includeFiles": "data/**",
+      "maxDuration": 60
+    }
+  }
+}

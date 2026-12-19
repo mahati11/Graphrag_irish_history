@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Irish History 1912-1923 — Knowledge Graph</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg:           #0a0e1a;
+    --surface:      #111827;
+    --border:       #1e2d45;
+    --text:         #e2e8f0;
+    --text-muted:   #64748b;
+    --accent:       #38bdf8;
+
+    --c-org:        #4ECDC4;
+    --c-person:     #FF6B6B;
+    --c-leg:        #60a5fa;
+    --c-case:       #FBBF24;
+    --c-concept:    #86efac;
+    --c-gov:        #c084fc;
+    --c-ai:         #fb923c;
+    --c-other:      #94a3b8;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ─────────────────────────────────────────────────── */
+  header {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+
+  header h1 {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .stats {
+    margin-left: auto;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    display: flex;
+    gap: 16px;
+  }
+
+  .stats span { color: var(--text); }
+
+  /* ── Layout ──────────────────────────────────────────────────── */
+  .layout {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ── Sidebar ─────────────────────────────────────────────────── */
+  .sidebar {
+    width: 220px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    overflow-y: auto;
+  }
+
+  .sidebar-section {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sidebar-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 10px;
+  }
+
+  /* ── Legend items ────────────────────────────────────────────── */
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 6px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background 0.15s;
+    user-select: none;
+  }
+
+  .legend-item:hover { background: rgba(255,255,255,0.04); }
+
+  .legend-item.disabled { opacity: 0.3; }
+
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .legend-name {
+    font-size: 12px;
+    color: var(--text);
+    flex: 1;
+  }
+
+  .legend-count {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+
+  /* ── Details panel ─────────────────────────────────────────── */
+#details {
+  position: absolute;
+  top: 12px; right: 12px;
+  width: 320px;
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  display: none;
+  z-index: 5;
+}
+#details.visible { display: block; }
+
+.d-close {
+  position: absolute; top: 8px; right: 10px;
+  background: none; border: none; flex: none; padding: 2px 6px;
+  font-size: 16px; color: var(--text-muted); cursor: pointer;
+}
+.d-name { font-weight: 600; font-size: 15px; margin-right: 20px; }
+.d-type { font-family: 'IBM Plex Mono', monospace; font-size: 10px;
+          text-transform: uppercase; letter-spacing: 0.08em; margin: 2px 0 8px; }
+.d-desc { font-size: 12px; color: var(--text-muted); line-height: 1.5; margin-bottom: 10px; }
+
+.d-section { font-family: 'IBM Plex Mono', monospace; font-size: 10px;
+             color: var(--text-muted); text-transform: uppercase;
+             letter-spacing: 0.1em; margin: 12px 0 6px;
+             border-top: 1px solid var(--border); padding-top: 10px; }
+
+.rel { padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+.rel:hover { background: rgba(255,255,255,0.05); }
+.rel-head { font-size: 12px; line-height: 1.4; }
+.rel-type { font-family: 'IBM Plex Mono', monospace; font-size: 10px;
+            color: var(--accent); }
+.rel-desc { font-size: 11px; color: var(--text-muted); margin-top: 2px; line-height: 1.4; }
+
+.edge-label.active { opacity: 1; fill: var(--accent); }
+
+
+  /* ── Search ──────────────────────────────────────────────────── */
+  .search-wrap { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+
+  input[type="search"] {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 10px;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 12px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  input[type="search"]:focus { border-color: var(--accent); }
+  input[type="search"]::placeholder { color: var(--text-muted); }
+
+  /* ── Controls ────────────────────────────────────────────────── */
+  .controls { padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+
+  .control-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .control-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .btn-row { display: flex; gap: 6px; margin-top: 4px; }
+
+  button {
+    flex: 1;
+    padding: 6px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  button:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── Canvas ──────────────────────────────────────────────────── */
+  #graph-container {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  svg { width: 100%; height: 100%; }
+
+  /* ── Links ───────────────────────────────────────────────────── */
+  .link {
+    stroke: #1e3a5f;
+    stroke-opacity: 0.7;
+    stroke-width: 1.5px;
+    transition: stroke 0.2s, stroke-opacity 0.2s;
+  }
+
+  .link.highlighted { stroke: var(--accent); stroke-opacity: 1; stroke-width: 2px; }
+  .link.dimmed      { stroke-opacity: 0.08; }
+
+  /* ── Edge labels ─────────────────────────────────────────────── */
+  .edge-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 8px;
+    fill: #334155;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .edge-label.visible { opacity: 1; }
+
+  /* ── Nodes ───────────────────────────────────────────────────── */
+  .node circle {
+    stroke: rgba(255,255,255,0.15);
+    stroke-width: 1.5px;
+    cursor: pointer;
+    transition: stroke 0.15s, stroke-width 0.15s, filter 0.15s;
+  }
+
+  .node circle:hover {
+    stroke: white;
+    stroke-width: 2.5px;
+    filter: brightness(1.3);
+  }
+
+  .node.selected circle { stroke: white; stroke-width: 3px; filter: brightness(1.4); }
+  .node.dimmed circle   { opacity: 0.12; }
+  .node.dimmed text     { opacity: 0.05; }
+
+  .node text {
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 11px;
+    fill: var(--text);
+    pointer-events: none;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    transition: opacity 0.2s;
+  }
+
+  /* ── Tooltip ─────────────────────────────────────────────────── */
+  #tooltip {
+    position: absolute;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 13px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    max-width: 260px;
+    z-index: 10;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  }
+
+  #tooltip.visible { opacity: 1; }
+
+  .tt-name {
+    font-weight: 600;
+    font-size: 13px;
+    margin-bottom: 3px;
+    color: var(--text);
+  }
+
+  .tt-type {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 6px;
+  }
+
+  .tt-desc {
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.5;
+    margin-bottom: 6px;
+  }
+
+  .tt-connections {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+    border-top: 1px solid var(--border);
+    padding-top: 6px;
+    margin-top: 4px;
+  }
+
+  .tt-connections span { color: var(--accent); }
+
+  #q-input { width:100%; background:var(--bg); border:1px solid var(--border); border-radius:6px;
+           padding:7px 10px; font:12px 'IBM Plex Sans',sans-serif; color:var(--text);
+           resize:vertical; outline:none; }
+#q-input:focus { border-color:var(--accent); }
+#q-ask { width:100%; margin-top:8px; border-color:var(--accent); color:var(--accent); }
+#q-ask:disabled { opacity:.5; cursor:wait; }
+.q-examples { margin-top:8px; display:flex; flex-direction:column; gap:4px; }
+.q-chip { font-size:11px; color:var(--text-muted); padding:4px 6px; border-radius:5px; cursor:pointer; }
+.q-chip:hover { background:rgba(255,255,255,.05); color:var(--text); }
+
+#answer-panel { position:absolute; left:12px; bottom:12px; width:min(560px, calc(100% - 370px));
+  min-width:300px; max-height:50%; display:none; flex-direction:column; z-index:6;
+  background:var(--surface); border:1px solid var(--border); border-radius:8px;
+  box-shadow:0 8px 24px rgba(0,0,0,.5); }
+#answer-panel.visible { display:flex; }
+.a-head { display:flex; gap:8px; padding:10px 14px; border-bottom:1px solid var(--border); }
+.a-q { flex:1; font-weight:600; font-size:13px; }
+.a-head button { flex:none; border:none; font-size:16px; padding:0 4px; }
+.a-body { padding:12px 14px; overflow-y:auto; font-size:13px; line-height:1.6; }
+.a-body p { margin-bottom:8px; } .a-body ul, .a-body ol { margin:0 0 8px 18px; }
+.a-body table { border-collapse:collapse; font-size:12px; margin-bottom:8px; }
+.a-body th, .a-body td { border:1px solid var(--border); padding:4px 8px; }
+.a-loading, .a-error { color:var(--text-muted); } .a-error { color:#f87171; }
+.a-foot { display:flex; align-items:center; gap:10px; padding:8px 14px; border-top:1px solid var(--border); }
+.a-foot button { flex:none; } #a-meta { font:10px 'IBM Plex Mono',monospace; color:var(--text-muted); }
+
+  /* ── Collapsible sections ──────────────────────────────────── */
+.sidebar-label.toggle { cursor: pointer; display: flex; justify-content: space-between;
+                        user-select: none; margin-bottom: 0; }
+.sidebar-label.toggle:hover { color: var(--accent); }
+.collapsible-body { display: none; margin-top: 10px; }
+.collapsible-body.open { display: block; }
+
+.badge { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--text); }
+
+/* ── Sources ───────────────────────────────────────────────── */
+.source-item { display: block; padding: 6px 6px; border-radius: 5px;
+               text-decoration: none; word-break: break-all; }
+.source-item:hover { background: rgba(255,255,255,0.05); }
+.source-title { font-size: 12px; color: var(--text); }
+.source-url   { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--accent); }
+.empty-note   { font-size: 11px; color: var(--text-muted); }
+
+/* ── JSON modal ────────────────────────────────────────────── */
+#json-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+              display: none; align-items: center; justify-content: center; z-index: 50; }
+#json-modal.open { display: flex; }
+.modal-box { width: min(900px, 92vw); height: 80vh; background: var(--surface);
+             border: 1px solid var(--border); border-radius: 10px;
+             display: flex; flex-direction: column; }
+.modal-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px;
+              border-bottom: 1px solid var(--border); }
+.modal-head h2 { font-family: 'IBM Plex Mono', monospace; font-size: 12px;
+                 color: var(--accent); text-transform: uppercase; flex: 1; font-weight: 500; }
+.modal-head button { flex: none; }
+#json-pre { flex: 1; overflow: auto; padding: 14px; font-family: 'IBM Plex Mono', monospace;
+            font-size: 11px; line-height: 1.5; color: var(--text); white-space: pre; }
+
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Knowledge Graph — Irish History 1912-1923</h1>
+  <div class="stats">
+    nodes <span id="stat-nodes">—</span> &nbsp;|&nbsp;
+    edges <span id="stat-edges">—</span> &nbsp;|&nbsp;
+    communities <span id="stat-communities">—</span>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- ── Sidebar ─────────────────────────────────────── -->
+  <aside class="sidebar">
+
+    <div class="search-wrap">
+      <input type="search" id="search" placeholder="Search nodes…">
+    </div>
+    <div class="sidebar-section">
+    <div class="sidebar-label">Ask the graph</div>
+    <textarea id="q-input" rows="3" maxlength="500"
+                placeholder="e.g. What was Michael Collins' role in the Treaty?"></textarea>
+    <button id="q-ask">Ask</button>
+    <div class="q-examples">
+        <span class="q-chip">Why did the Civil War start?</span>
+        <span class="q-chip">Who opposed the Treaty?</span>
+    </div>
+    </div>
+
+    <div class="sidebar-section">
+        <div class="sidebar-label">Entity Types</div>
+        <div id="legend"></div>
+    </div> 
+    <div class="sidebar-section">
+    <div class="sidebar-label toggle" data-target="sources-body">
+            <span>Sources</span><span class="badge" id="sources-count">0</span>
+        </div>
+    <div class="collapsible-body" id="sources-body"></div> 
+    </div>
+        <div class="sidebar-section">
+        <div class="sidebar-label toggle" data-target="data-body">
+            <span>Full graph data</span><span class="badge" id="data-size"></span>
+        </div>
+        <div class="collapsible-body" id="data-body">
+            <div class="btn-row" style="flex-direction:column">
+            <button id="btn-view-json">View JSON</button>
+            <button id="btn-open-json">Open in new tab</button>
+            <button id="btn-download-json">Download</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Controls</div>
+      <div class="controls">
+        <div class="control-row">
+          <div class="control-label">Link distance</div>
+          <input type="range" id="link-distance" min="40" max="300" value="120">
+        </div>
+        <div class="control-row">
+          <div class="control-label">Charge strength</div>
+          <input type="range" id="charge" min="-800" max="-50" value="-300">
+        </div>
+        <div class="control-row">
+          <div class="control-label">Edge labels</div>
+          <input type="range" id="label-threshold" min="0" max="10" value="3"
+                 title="Show labels on edges connecting nodes with degree ≥ this value">
+        </div>
+        <div class="btn-row">
+          <button id="btn-reset">Reset zoom</button>
+          <button id="btn-all">Show all</button>
+        </div>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ── Graph canvas ────────────────────────────────── -->
+  <div id="graph-container">
+    <svg id="graph">
+      <defs>
+        <marker id="arrow" viewBox="0 -4 10 8" refX="18" refY="0"
+                markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M0,-4L10,0L0,4" fill="#1e3a5f"/>
+        </marker>
+      </defs>
+      <g id="root"></g>
+    </svg>
+    <div id="tooltip"></div> 
+    <div id="answer-panel">
+  <div class="a-head"><div class="a-q" id="a-q"></div><button id="a-close" title="Close">×</button></div>
+  <div class="a-body" id="a-body"></div>
+  <div class="a-foot">
+    <button id="a-highlight">Highlight entities in graph</button>
+    <span id="a-meta"></span>
+  </div>
+    </div> 
+<div id="details"></div>
+  </div>
+
+</div>
+
+<div id="json-modal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h2>Full graph data</h2>
+      <button id="btn-copy-json">Copy</button>
+      <button id="btn-close-json">Close</button>
+    </div>
+    <pre id="json-pre"></pre>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+// DATA — injected by Python (replace GRAPH_DATA_PLACEHOLDER with real data)
+// ═══════════════════════════════════════════════════════════════════════════
+const GRAPH_DATA = GRAPH_DATA_PLACEHOLDER;
+
+// ═══════════════════════════════════════════════════════════════════════════
+// COLOUR MAP
+// ═══════════════════════════════════════════════════════════════════════════
+const COLOR_MAP = {
+  ORGANISATION: "#4ECDC4",
+  PERSON:       "#FF6B6B",
+  EVENT:  "#60a5fa",
+  DOCUMENT:   "#FBBF24",
+  YEAR:      "#86efac",
+  PLACE:   "#c084fc",
+  ENTITY:        "#94a3b8",
+};
+
+function nodeColor(type) {
+  return COLOR_MAP[type] || COLOR_MAP.OTHER;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SETUP
+// ═══════════════════════════════════════════════════════════════════════════
+const svg       = d3.select("#graph");
+const root      = d3.select("#root");
+const tooltip   = document.getElementById("tooltip");
+const container = document.getElementById("graph-container");
+
+let W = container.clientWidth;
+let H = container.clientHeight;
+
+// Zoom behaviour
+const zoom = d3.zoom()
+  .scaleExtent([0.1, 4])
+  .on("zoom", e => root.attr("transform", e.transform));
+svg.call(zoom);
+
+// ═══════════════════════════════════════════════════════════════════════════
+// FORCE SIMULATION
+// ═══════════════════════════════════════════════════════════════════════════
+const nodes = GRAPH_DATA.nodes.map(d => ({ ...d }));
+const links = GRAPH_DATA.links.map(d => ({ ...d }));
+
+// Compute degree for node sizing
+const degreeMap = {};
+links.forEach(l => {
+  degreeMap[l.source] = (degreeMap[l.source] || 0) + 1;
+  degreeMap[l.target] = (degreeMap[l.target] || 0) + 1;
+});
+nodes.forEach(n => { n.degree = degreeMap[n.id] || 1; });
+
+const maxDeg = Math.max(...nodes.map(n => n.degree));
+const minDeg = Math.min(...nodes.map(n => n.degree));
+const nodeRadius = d => {
+  const t = (d.degree - minDeg) / (maxDeg - minDeg || 1);
+  return 8 + t * 28;  // 8px → 36px
+};
+
+let simulation = d3.forceSimulation(nodes)
+  .force("link",   d3.forceLink(links).id(d => d.id).distance(120))
+  .force("charge", d3.forceManyBody().strength(-300))
+  .force("center", d3.forceCenter(W / 2, H / 2))
+  .force("collision", d3.forceCollide().radius(d => nodeRadius(d) + 6));
+
+// ═══════════════════════════════════════════════════════════════════════════
+// DRAW LINKS
+// ═══════════════════════════════════════════════════════════════════════════
+const linkGroup = root.append("g").attr("class", "links");
+const labelGroup = root.append("g").attr("class", "edge-labels");
+const nodeGroup  = root.append("g").attr("class", "nodes");
+
+const link = linkGroup.selectAll("line")
+  .data(links)
+  .join("line")
+  .attr("class", "link")
+  .attr("marker-end", "url(#arrow)");
+
+const edgeLabel = labelGroup.selectAll("text")
+  .data(links)
+  .join("text")
+  .attr("class", "edge-label")
+  .text(d => d.label || "");
+
+// ═══════════════════════════════════════════════════════════════════════════
+// DRAW NODES
+// ═══════════════════════════════════════════════════════════════════════════
+const node = nodeGroup.selectAll("g")
+  .data(nodes)
+  .join("g")
+  .attr("class", "node")
+  .call(d3.drag()
+    .on("start", dragStart)
+    .on("drag",  dragged)
+    .on("end",   dragEnd));
+
+// Circle
+node.append("circle")
+  .attr("r", nodeRadius)
+  .attr("fill", d => nodeColor(d.type));
+
+// Label (shown below circle for large nodes, hidden for tiny ones)
+node.append("text")
+  .attr("dy", d => nodeRadius(d) + 11)
+  .text(d => d.label.length > 20 ? d.label.slice(0, 18) + "…" : d.label)
+  .style("font-size", d => d.degree > 3 ? "11px" : "9px")
+  .style("opacity", d => d.degree > 2 ? 1 : 0.5);
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SIMULATION TICK
+// ═══════════════════════════════════════════════════════════════════════════
+simulation.on("tick", () => {
+  link
+    .attr("x1", d => d.source.x)
+    .attr("y1", d => d.source.y)
+    .attr("x2", d => d.target.x)
+    .attr("y2", d => d.target.y);
+
+  edgeLabel
+    .attr("x", d => (d.source.x + d.target.x) / 2)
+    .attr("y", d => (d.source.y + d.target.y) / 2);
+
+  node.attr("transform", d => `translate(${d.x},${d.y})`);
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// TOOLTIP & HOVER
+// ═══════════════════════════════════════════════════════════════════════════
+let selectedNode = null;
+
+node.on("mouseover", (e, d) => {
+  const connections = links.filter(l =>
+    l.source.id === d.id || l.target.id === d.id
+  ).length;
+
+  tooltip.innerHTML = `
+    <div class="tt-name">${d.label}</div>
+    <div class="tt-type" style="color:${nodeColor(d.type)}">${d.type}</div>
+    ${d.description ? `<div class="tt-desc">${d.description}</div>` : ""}
+    <div class="tt-connections"><span>${connections}</span> connection${connections !== 1 ? "s" : ""}</div>
+  `;
+  tooltip.classList.add("visible");
+  positionTooltip(e);
+})
+.on("mousemove", positionTooltip)
+.on("mouseleave", () => tooltip.classList.remove("visible"))
+.on("click", (e, d) => {
+  e.stopPropagation();
+  if (selectedNode === d.id) {
+    clearSelection();
+  } else {
+    selectNode(d);
+  }
+});
+
+svg.on("click", clearSelection);
+
+function positionTooltip(e) {
+  const rect = container.getBoundingClientRect();
+  let x = e.clientX - rect.left + 14;
+  let y = e.clientY - rect.top  - 10;
+  if (x + 280 > W) x = e.clientX - rect.left - 280;
+  tooltip.style.left = x + "px";
+  tooltip.style.top  = y + "px";
+}
+
+
+const detailsEl = document.getElementById("details");
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c =>
+    ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+}
+
+function showDetails(d) {
+  const outgoing = links.filter(l => l.source.id === d.id);
+  const incoming = links.filter(l => l.target.id === d.id);
+
+  const row = (l, other, arrow) => `
+    <div class="rel" data-id="${esc(other.id)}">
+      <div class="rel-head">
+        ${arrow} <span class="rel-type">${esc(l.label)}</span>
+        <span style="color:${nodeColor(other.type)}">${esc(other.label)}</span>
+      </div>
+      ${l.description ? `<div class="rel-desc">${esc(l.description)}</div>` : ""}
+    </div>`;
+
+  detailsEl.innerHTML = `
+    <button class="d-close" title="Close">×</button>
+    <div class="d-name">${esc(d.label)}</div>
+    <div class="d-type" style="color:${nodeColor(d.type)}">${esc(d.type)}</div>
+    ${d.description ? `<div class="d-desc">${esc(d.description)}</div>` : ""}
+
+    <div class="d-section">Outgoing (${outgoing.length})</div>
+    ${outgoing.map(l => row(l, l.target, "→")).join("") || '<div class="rel-desc">None</div>'}
+
+    <div class="d-section">Incoming (${incoming.length})</div>
+    ${incoming.map(l => row(l, l.source, "←")).join("") || '<div class="rel-desc">None</div>'}
+  `;
+  detailsEl.classList.add("visible");
+  detailsEl.scrollTop = 0;
+}
+
+// Close button + click a relationship to jump to that node
+detailsEl.addEventListener("click", e => {
+  if (e.target.closest(".d-close")) { clearSelection(); return; }
+  const rel = e.target.closest(".rel");
+  if (rel) {
+    const target = nodes.find(n => n.id === rel.dataset.id);
+    if (target) selectNode(target);
+  }
+});
+
+function selectNode(d) {
+  selectedNode = d.id;
+  const connectedIds = new Set([d.id]);
+  links.forEach(l => {
+    if (l.source.id === d.id) connectedIds.add(l.target.id);
+    if (l.target.id === d.id) connectedIds.add(l.source.id);
+  });
+
+  node.classed("selected", n => n.id === d.id);
+  node.classed("dimmed",   n => !connectedIds.has(n.id));
+  link.classed("highlighted", l => l.source.id === d.id || l.target.id === d.id);
+  link.classed("dimmed",      l => l.source.id !== d.id && l.target.id !== d.id);
+  edgeLabel.classed("active", l => l.source.id === d.id || l.target.id === d.id);
+
+  showDetails(d);
+}
+
+function clearSelection() {
+  selectedNode = null;
+  node.classed("selected dimmed", false);
+  link.classed("highlighted dimmed", false);
+  edgeLabel.classed("active", false);
+  detailsEl.classList.remove("visible");
+}
+
+// function selectNode(d) {
+//   selectedNode = d.id;
+//   const connectedIds = new Set([d.id]);
+//   links.forEach(l => {
+//     if (l.source.id === d.id) connectedIds.add(l.target.id);
+//     if (l.target.id === d.id) connectedIds.add(l.source.id);
+//   });
+
+//   node.classed("selected", n => n.id === d.id);
+//   node.classed("dimmed",   n => !connectedIds.has(n.id));
+//   link.classed("highlighted", l => l.source.id === d.id || l.target.id === d.id);
+//   link.classed("dimmed",      l => l.source.id !== d.id && l.target.id !== d.id);
+// }
+
+// function clearSelection() {
+//   selectedNode = null;
+//   node.classed("selected dimmed", false);
+//   link.classed("highlighted dimmed", false);
+// }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// DRAG
+// ═══════════════════════════════════════════════════════════════════════════
+function dragStart(e, d) {
+  if (!e.active) simulation.alphaTarget(0.3).restart();
+  d.fx = d.x; d.fy = d.y;
+}
+function dragged(e, d)   { d.fx = e.x; d.fy = e.y; }
+function dragEnd(e, d)   {
+  if (!e.active) simulation.alphaTarget(0);
+  d.fx = null; d.fy = null;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// LEGEND
+// ═══════════════════════════════════════════════════════════════════════════
+const typeCounts = {};
+nodes.forEach(n => { typeCounts[n.type] = (typeCounts[n.type] || 0) + 1; });
+
+const hiddenTypes = new Set();
+const legendEl = document.getElementById("legend");
+
+Object.entries(COLOR_MAP).forEach(([type, color]) => {
+  if (!typeCounts[type]) return;
+  const item = document.createElement("div");
+  item.className = "legend-item";
+  item.innerHTML = `
+    <div class="legend-dot" style="background:${color}"></div>
+    <span class="legend-name">${type}</span>
+    <span class="legend-count">${typeCounts[type]}</span>
+  `;
+  item.addEventListener("click", () => {
+    if (hiddenTypes.has(type)) {
+      hiddenTypes.delete(type);
+      item.classList.remove("disabled");
+    } else {
+      hiddenTypes.add(type);
+      item.classList.add("disabled");
+    }
+    applyTypeFilter();
+  });
+  legendEl.appendChild(item);
+});
+
+function applyTypeFilter() {
+  node.style("display", d => hiddenTypes.has(d.type) ? "none" : null);
+  link.style("display", d => {
+    const sHidden = hiddenTypes.has(d.source.type);
+    const tHidden = hiddenTypes.has(d.target.type);
+    return sHidden || tHidden ? "none" : null;
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SEARCH
+// ═══════════════════════════════════════════════════════════════════════════
+document.getElementById("search").addEventListener("input", e => {
+  const q = e.target.value.toLowerCase().trim();
+  if (!q) { clearSelection(); return; }
+  const match = nodes.find(n => n.label.toLowerCase().includes(q));
+  if (match) selectNode(match);
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CONTROLS
+// ═══════════════════════════════════════════════════════════════════════════
+document.getElementById("link-distance").addEventListener("input", e => {
+  simulation.force("link").distance(+e.target.value);
+  simulation.alpha(0.3).restart();
+});
+
+document.getElementById("charge").addEventListener("input", e => {
+  simulation.force("charge").strength(+e.target.value);
+  simulation.alpha(0.3).restart();
+});
+
+document.getElementById("label-threshold").addEventListener("input", e => {
+  const threshold = +e.target.value;
+  edgeLabel.classed("visible", d => {
+    const minDeg = Math.min(d.source.degree || 1, d.target.degree || 1);
+    return minDeg >= threshold;
+  });
+});
+
+document.getElementById("btn-reset").addEventListener("click", () => {
+  svg.transition().duration(500).call(
+    zoom.transform, d3.zoomIdentity.translate(0, 0).scale(1)
+  );
+});
+
+document.getElementById("btn-all").addEventListener("click", () => {
+  hiddenTypes.clear();
+  document.querySelectorAll(".legend-item").forEach(el => el.classList.remove("disabled"));
+  applyTypeFilter();
+  clearSelection();
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// STATS
+// ═══════════════════════════════════════════════════════════════════════════
+document.getElementById("stat-nodes").textContent = nodes.length;
+document.getElementById("stat-edges").textContent = links.length;
+document.getElementById("stat-communities").textContent =
+  GRAPH_DATA.communities !== undefined ? GRAPH_DATA.communities : "—";
+
+// ═══════════════════════════════════════════════════════════════════════════
+// RESIZE
+// ═══════════════════════════════════════════════════════════════════════════
+window.addEventListener("resize", () => {
+  W = container.clientWidth;
+  H = container.clientHeight;
+  simulation.force("center", d3.forceCenter(W / 2, H / 2));
+  simulation.alpha(0.1).restart();
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SIDEBAR: COLLAPSIBLE SECTIONS, SOURCES, FULL DATA
+// ═══════════════════════════════════════════════════════════════════════════
+document.querySelectorAll(".sidebar-label.toggle").forEach(h =>
+  h.addEventListener("click", () =>
+    document.getElementById(h.dataset.target).classList.toggle("open")));
+
+// ── Sources ────────────────────────────────────────────────
+const SOURCES = (GRAPH_DATA.source_urls || [])
+  .map(s => typeof s === "string" ? { url: s } : s)
+  .filter(s => s && /^https?:\/\//i.test(s.url));   // http(s) only
+
+const sourcesEl = document.getElementById("sources-body");
+document.getElementById("sources-count").textContent = SOURCES.length;
+
+if (!SOURCES.length) {
+  sourcesEl.innerHTML = '<div class="empty-note">No sources were provided.</div>';
+} else {
+  SOURCES.forEach(s => {
+    let host = s.url;
+    try { host = new URL(s.url).hostname.replace(/^www\./, ""); } catch {}
+    const a = document.createElement("a");
+    a.className = "source-item";
+    a.href = s.url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.title = s.url;
+    a.innerHTML = `
+      <div class="source-title">${esc(s.title || host)}</div>
+      <div class="source-url">${esc(s.url.length > 45 ? s.url.slice(0, 43) + "…" : s.url)}</div>`;
+    sourcesEl.appendChild(a);
+  });
+}
+
+// ── Full graph data ────────────────────────────────────────
+// GRAPH_DATA is untouched by d3 (nodes/links were copied), so this is the raw export.
+const GRAPH_JSON = JSON.stringify(GRAPH_DATA, null, 2);
+document.getElementById("data-size").textContent =
+  (new Blob([GRAPH_JSON]).size / 1024).toFixed(1) + " KB";
+
+const jsonModal = document.getElementById("json-modal");
+const jsonPre   = document.getElementById("json-pre");
+
+document.getElementById("btn-view-json").addEventListener("click", () => {
+  if (!jsonPre.textContent) jsonPre.textContent = GRAPH_JSON;   // render once
+  jsonModal.classList.add("open");
+});
+document.getElementById("btn-close-json").addEventListener("click", () =>
+  jsonModal.classList.remove("open"));
+jsonModal.addEventListener("click", e => {
+  if (e.target === jsonModal) jsonModal.classList.remove("open");
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") jsonModal.classList.remove("open");
+});
+
+document.getElementById("btn-copy-json").addEventListener("click", async e => {
+  await navigator.clipboard.writeText(GRAPH_JSON);
+  e.target.textContent = "Copied";
+  setTimeout(() => (e.target.textContent = "Copy"), 1200);
+});
+
+document.getElementById("btn-open-json").addEventListener("click", () => {
+  const url = URL.createObjectURL(new Blob([GRAPH_JSON], { type: "application/json" }));
+  window.open(url, "_blank");
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+});
+
+document.getElementById("btn-download-json").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([GRAPH_JSON], { type: "application/json" }));
+  a.download = "graph_data.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+// ═══ ASK THE GRAPH ═══
+// Same-origin on Vercel; when opening graph.html from disk, use `python api/query.py` (port 3000)
+const API_URL = location.protocol === "file:" ? "http://localhost:3000/api/query" : "/api/query";
+
+const qInput = document.getElementById("q-input"), qAsk = document.getElementById("q-ask");
+const answerPanel = document.getElementById("answer-panel");
+const aBody = document.getElementById("a-body"), aMeta = document.getElementById("a-meta");
+let lastAnswer = "";
+
+function showPanel(question, html, meta = "") {
+  document.getElementById("a-q").textContent = question;
+  aBody.innerHTML = html; aMeta.textContent = meta;
+  answerPanel.classList.add("visible");
+}
+
+async function askGraph(question) {
+  question = question.trim();
+  if (!question) return;
+  showPanel(question, '<div class="a-loading">Searching community summaries…</div>');
+  qAsk.disabled = true;
+  const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 90000);
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question }), signal: ctrl.signal });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    lastAnswer = data.answer;
+    showPanel(question, DOMPurify.sanitize(marked.parse(data.answer)),
+      `${data.model} · ${data.cited.length} communities cited`);
+  } catch (err) {
+    showPanel(question, `<div class="a-error">${esc(err.name === "AbortError" ? "Timed out. Try again." : err.message)}</div>`);
+  } finally { clearTimeout(timer); qAsk.disabled = false; }
+}
+
+qAsk.addEventListener("click", () => askGraph(qInput.value));
+qInput.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) askGraph(qInput.value); });
+document.querySelectorAll(".q-chip").forEach(c =>
+  c.addEventListener("click", () => { qInput.value = c.textContent; askGraph(c.textContent); }));
+document.getElementById("a-close").addEventListener("click", () => answerPanel.classList.remove("visible"));
+
+// Highlight entities named in the answer
+document.getElementById("a-highlight").addEventListener("click", () => {
+  const text = lastAnswer.toLowerCase();
+  const ids = new Set(nodes.filter(n => n.type !== "YEAR" && n.label.length > 3
+                                     && text.includes(n.label.toLowerCase())).map(n => n.id));
+  if (!ids.size) return;
+  const both = l => ids.has(l.source.id) && ids.has(l.target.id);
+  node.classed("selected", n => ids.has(n.id)).classed("dimmed", n => !ids.has(n.id));
+  link.classed("highlighted", both).classed("dimmed", l => !both(l));
+});
+
+</script>
+</body>
+</html>
